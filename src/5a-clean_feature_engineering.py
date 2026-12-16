@@ -11,24 +11,10 @@ df = pd.read_csv(input_file)
 
 # Fill missing numerical values
 df["num_links"] = df["num_links"].fillna(df["num_links"].median())
-df["email_size_kb"] = df["email_size_kb"].fillna(df["email_size_kb"].mean())
+df["email_size_kb"] = df["email_size_kb"].fillna(df["email_size_kb"].median())
 df["received_hops"] = df["received_hops"].fillna(df["received_hops"].median())
 
-# Fill missing categorical and text values
-fill_columns = [
-    "attachment_type",
-    "spf_result",
-    "sender_domain",
-    "sender_tld",
-    "reply_to_domain",
-    "reply_to_tld",
-    "reply_domain_match"
-]
-
-for column in fill_columns:
-    df[column] = df[column].fillna("NaN")
-
-df["dkim_result"] = df["dkim_result"].fillna("none")
+df["reply_domain_match"] = df["reply_domain_match"].fillna("Missing")
 
 # Fill missing subject and body with empty strings
 df["subject"] = df["subject"].fillna("")
@@ -47,6 +33,8 @@ categorical_columns = [
 
 for column in categorical_columns:
     print(column, ":", df[column].nunique(), "unique values")
+
+
 
 # Save cleaned dataset
 df.to_csv(output_file, index=False)

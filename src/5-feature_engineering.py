@@ -1,26 +1,17 @@
+
 import pandas as pd
 from pathlib import Path
 
 # Load privacy-processed dataset
 project_folder = Path(__file__).resolve().parent.parent
 input_file = project_folder / "data" / "processed" / "phishing_private.csv"
-output_file = project_folder / "data" / "processed" / "phishing_features.csv"
+output_file = project_folder / "data" / "processed" / "phishing_features_v2.csv"
 
 df = pd.read_csv(input_file)
 
 # Remove records without a classification label
 df = df.dropna(subset=["label"]).copy()
 df["label"] = df["label"].astype(int)
-
-# Replace name hashes with [NAME]
-for column in ["subject", "body"]:
-    df[column] = [
-        str(text).replace(str(sender), "[NAME]").replace(str(receiver), "[NAME]")
-        if pd.notna(text) else text
-        for text, sender, receiver in zip(
-            df[column], df["sender_name"], df["receiver_name"]
-        )
-    ]
 
 # Create sender and reply-to features
 df["has_sender_email"] = df["sender_email"].notna().astype(int)
@@ -40,28 +31,30 @@ df["reply_to_domain"] = (
 
 df["reply_to_tld"] = df["reply_to_domain"].str.rsplit(".", n=1).str[-1]
 
-df["reply_domain_match"] = pd.Series(
-    pd.NA, index=df.index, dtype="Int64"
-)
+df["reply_domain_match"] = "Missing"
 
 both_domains = df["sender_domain"].notna() & df["reply_to_domain"].notna()
 
 df.loc[both_domains, "reply_domain_match"] = (
     df.loc[both_domains, "sender_domain"] ==
     df.loc[both_domains, "reply_to_domain"]
-).astype(int)
+).map({True: "Match", False: "Not Match"})
 
-# Create subject and body length features
-df["subject_length"] = df["subject"].str.len().fillna(0)
-df["subject_word_count"] = df["subject"].str.split().str.len().fillna(0)
-df["body_length"] = df["body"].str.len().fillna(0)
-df["body_word_count"] = df["body"].str.split().str.len().fillna(0)
+# Replace name hashes with [NAME]
+for column in ["subject", "body"]:
+    df[column] = [
+        str(text).replace(str(sender), "[NAME]").replace(str(receiver), "[NAME]")
+        if pd.notna(text) else text
+        for text, sender, receiver in zip(
+            df[column], df["sender_name"], df["receiver_name"]
+        )
+    ]
 
-# Create language frequency features
+# create language presence features
 word_groups = {
     "urgency": ["urgent", "immediately", "asap", "now", "deadline", "today", "soon"],
     "threat": ["suspend", "suspended", "blocked", "expire", "expired", "disabled", "locked", "penalty", "warning"],
-    "reward": ["prize", "reward", "refund", "bonus", "gift", "winnings", "claim", "£", "$"],
+    "reward": ["prize", "reward", "refund", "bonus", "gift", "winnings", "claim", "£"],
     "authority": ["security", "administrator", "admin", "official", "department", "compliance", "support"],
     "action": ["click", "verify", "confirm", "update", "reset", "submit", "login", "provide"],
     "politeness": ["please", "kindly", "thank", "thanks", "appreciate", "regards", "sincerely"]
@@ -72,18 +65,34 @@ for column in ["subject", "body"]:
     text = text.str.replace(r"<[^>]*>", " ", regex=True)
     text = text.str.replace("[name]", " ", regex=False)
 
-    total_words = text.str.findall(r"\b[a-z]+\b").str.len()
-
     for group, words in word_groups.items():
-        if column == "subject" and group == "action":
-            continue
-
         pattern = r"\b(?:" + "|".join(words) + r")\b"
-        word_count = text.str.count(pattern)
+        df[f"{column}_has_{group}"] = text.str.contains(pattern).astype(int)
 
-        df[f"{column}_{group}"] = (
-            word_count / total_words.replace(0, pd.NA) * 100
-        ).fillna(0)
+
+# create subject and body text features
+for column in ["subject", "body"]:
+    text = df[column].fillna("").astype(str)
+
+    df[f"{column}_length"] = text.str.len()
+
+    df[f"{column}_special_chars_pct"] = text.apply(
+        lambda x: sum(not c.isalnum() and not c.isspace() for c in x) / len(x) * 100
+        if len(x) > 0 else 0
+    )
+
+    df[f"{column}_number_pct"] = text.apply(
+        lambda x: sum(c.isdigit() for c in x) / len(x) * 100
+        if len(x) > 0 else 0
+    )
+
+    if column == "subject":
+        df["subject_uppercase_pct"] = text.apply(
+            lambda x: sum(c.isupper() for c in x) / sum(c.isalpha() for c in x) * 100
+            if sum(c.isalpha() for c in x) > 0 else 0
+        )
+
+        df["subject_word_count"] = text.str.split().str.len()
 
 # Remove unnecessary columns
 df = df.drop(columns=[
