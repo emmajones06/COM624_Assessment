@@ -51,20 +51,3 @@ print(df.dtypes)
 
 print("\nSaved to:", output_file)
 
-# check language feature values
-
-print(df[[
-    "subject_has_urgency",
-    "subject_has_politeness",
-    "body_has_urgency",
-    "body_has_politeness"
-]].head(10))
-
-print("\nunique values:")
-for column in [
-    "subject_has_urgency",
-    "subject_has_politeness",
-    "body_has_urgency",
-    "body_has_politeness"
-]:
-    print(column, df[column].unique())
