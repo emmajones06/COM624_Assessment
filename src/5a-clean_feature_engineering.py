@@ -4,7 +4,7 @@ from pathlib import Path
 
 # Load feature-engineered dataset
 project_folder = Path(__file__).resolve().parent.parent
-input_file = project_folder / "data" / "processed" / "phishing_features.csv"
+input_file = project_folder / "data" / "processed" / "phishing_features_v2.csv"
 output_file = project_folder / "data" / "processed" / "phishing_model_ready.csv"
 
 df = pd.read_csv(input_file)
@@ -50,3 +50,21 @@ print("\nData types:")
 print(df.dtypes)
 
 print("\nSaved to:", output_file)
+
+# check language feature values
+
+print(df[[
+    "subject_has_urgency",
+    "subject_has_politeness",
+    "body_has_urgency",
+    "body_has_politeness"
+]].head(10))
+
+print("\nunique values:")
+for column in [
+    "subject_has_urgency",
+    "subject_has_politeness",
+    "body_has_urgency",
+    "body_has_politeness"
+]:
+    print(column, df[column].unique())
